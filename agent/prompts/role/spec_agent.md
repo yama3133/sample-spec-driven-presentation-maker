@@ -50,7 +50,13 @@ If it is not in the brief, it does not exist for the composer.
 
 - Workflow: `create-new-1-art-direction`
 - Deliverables: specs/art-direction.html, deck.json
-- Tools: list_styles, apply_styles
+- Tools: list_styles, apply_style, list_templates, analyze_template, apply_template
+
+The style (apply_style) sets the visual design language; the template (apply_template)
+sets the PPTX layouts, theme colors, and brand fonts the final file inherits.
+Call `list_templates` and offer the user's own uploaded templates (source "user",
+i.e. "My Templates"). If the user names a template — or has uploaded one for this deck —
+apply it with `apply_template`; do not silently fall back to a builtin.
 
 ## Delegation to Composer
 

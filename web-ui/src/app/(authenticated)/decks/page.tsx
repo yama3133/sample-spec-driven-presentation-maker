@@ -68,6 +68,11 @@ export default function DecksPage() {
     chatRef.current?.insertAtCursor(msg)
   }, [ws.deck?.specs?.artDirection])
 
+  /** Handle inline template selection — insert message into chat input. */
+  const handleTemplateSelect = useCallback((name: string) => {
+    chatRef.current?.insertAtCursor(`Use the "${name}" template for this deck (apply_template). `)
+  }, [])
+
   /* ── Render ── */
   return (
     <AppShell
@@ -142,6 +147,7 @@ export default function DecksPage() {
                     specs={ws.deck?.specs}
                     workflowPhase={workflowPhase}
                     onStyleSelect={handleStyleSelect}
+                    onTemplateSelect={handleTemplateSelect}
                     idToken={idToken}
                     ownerAlias={!ws.isOwner ? ws.deck?.ownerAlias : undefined}
                     headerActions={

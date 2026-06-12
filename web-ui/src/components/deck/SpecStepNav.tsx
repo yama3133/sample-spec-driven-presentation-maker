@@ -16,11 +16,11 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Layers, FileText, Palette, ArrowLeft, Check, Star } from "lucide-react"
+import { Layers, FileText, Palette, ArrowLeft, Check, Star, LayoutTemplate } from "lucide-react"
 import Markdown from "react-markdown"
 import type { Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { fetchStyles, fetchStyleHtml, pinStyle, type StyleEntry, type SpecFiles } from "@/services/deckService"
+import { fetchStyles, fetchStyleHtml, pinStyle, fetchTemplates, type StyleEntry, type TemplateEntry, type SpecFiles } from "@/services/deckService"
 import { OutlineView } from "./OutlineView"
 import { StyleSlidePreview } from "@/components/StyleSlidePreview"
 
@@ -207,7 +207,7 @@ const specComponents = {
  * @param props.specName - Name of the spec (for empty state)
  * @param props.specKey - Which spec tab ("brief" | "outline" | "artDirection")
  */
-export function SpecMarkdownPreview({ content, specName, specKey, onStyleSelect, idToken }: { content: string | null; specName: string; specKey?: string; onStyleSelect?: (name: string) => void; idToken?: string }) {
+export function SpecMarkdownPreview({ content, specName, specKey, onStyleSelect, onTemplateSelect, idToken }: { content: string | null; specName: string; specKey?: string; onStyleSelect?: (name: string) => void; onTemplateSelect?: (name: string) => void; idToken?: string }) {
   // Hooks must be called unconditionally — before any early returns.
 
   // Art Direction inline gallery state
@@ -216,6 +216,8 @@ export function SpecMarkdownPreview({ content, specName, specKey, onStyleSelect,
   const [styles, setStyles] = useState<StyleEntry[]>([])
   const [stylesLoading, setStylesLoading] = useState(false)
   const stylesLoadedRef = useRef(false)
+  const [templates, setTemplates] = useState<TemplateEntry[]>([])
+  const templatesLoadedRef = useRef(false)
   const [preview, setPreview] = useState<{ name: string; html: string } | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
   const galleryScrollRef = useRef(0)
@@ -258,6 +260,18 @@ export function SpecMarkdownPreview({ content, specName, specKey, onStyleSelect,
     })
     return () => { cancelled = true }
   }, [specKey, adMode, idToken])
+
+  // Fetch templates when gallery is shown (for the template picker)
+  useEffect(() => {
+    if (specKey !== "artDirection" || adMode !== "gallery" || templatesLoadedRef.current || !idToken || !onTemplateSelect) return
+    let cancelled = false
+    fetchTemplates(idToken).then((t) => {
+      if (cancelled) return
+      templatesLoadedRef.current = true
+      setTemplates(t)
+    })
+    return () => { cancelled = true }
+  }, [specKey, adMode, idToken, onTemplateSelect])
 
   // Esc key handling for art direction states
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -322,20 +336,23 @@ export function SpecMarkdownPreview({ content, specName, specKey, onStyleSelect,
       return (
         <div ref={galleryContainerRef} className="flex-1 overflow-y-auto">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-3 border-b border-white/[0.06]">
+          <div className="flex items-center justify-between gap-3 px-6 py-3 border-b border-white/[0.06]">
             <div>
               <h2 className="text-[15px] font-semibold">Choose a Style</h2>
               <p className="text-xs text-foreground-muted mt-0.5">Click to preview · ★ to pin favorites</p>
             </div>
-            {content && (
-              <button
-                onClick={() => { userRequestedGallery.current = false; setAdMode("result") }}
-                className="inline-flex items-center gap-1.5 text-xs text-foreground-muted hover:text-foreground px-3 py-1.5 rounded-lg border border-white/[0.06] hover:bg-white/[0.06] transition-colors"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Art Direction
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {onTemplateSelect && <TemplatePicker templates={templates} onSelect={onTemplateSelect} />}
+              {content && (
+                <button
+                  onClick={() => { userRequestedGallery.current = false; setAdMode("result") }}
+                  className="inline-flex items-center gap-1.5 text-xs text-foreground-muted hover:text-foreground px-3 py-1.5 rounded-lg border border-white/[0.06] hover:bg-white/[0.06] transition-colors"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Back to Art Direction
+                </button>
+              )}
+            </div>
           </div>
           {/* Grid */}
           <div className="p-6">
@@ -494,6 +511,42 @@ export function SpecMarkdownPreview({ content, specName, specKey, onStyleSelect,
 }
 
 /* ── Inline style components ── */
+
+/**
+ * Template picker — applies a PPTX template (layouts/theme/fonts) to the deck.
+ * The user's own uploaded templates ("My Templates") are listed first.
+ * Selecting one asks the agent to call apply_template via the chat input.
+ */
+function TemplatePicker({ templates, onSelect }: { templates: TemplateEntry[]; onSelect: (name: string) => void }) {
+  if (templates.length === 0) return null
+  const userTemplates = templates.filter(t => t.source === "user")
+  const builtinTemplates = templates.filter(t => t.source === "builtin")
+
+  return (
+    <label className="flex items-center gap-1.5 text-xs text-foreground-muted">
+      <LayoutTemplate className="h-3.5 w-3.5 shrink-0" />
+      <span className="hidden sm:inline">Template</span>
+      <select
+        defaultValue=""
+        onChange={e => { const v = e.target.value; if (v) { onSelect(v); e.target.value = "" } }}
+        className="bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 text-xs text-foreground outline-none focus:border-brand-teal/40 cursor-pointer max-w-[180px]"
+        aria-label="Apply a PPTX template to this deck"
+      >
+        <option value="" disabled>Select template…</option>
+        {userTemplates.length > 0 && (
+          <optgroup label="My Templates">
+            {userTemplates.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
+          </optgroup>
+        )}
+        {builtinTemplates.length > 0 && (
+          <optgroup label="Built-in">
+            {builtinTemplates.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
+          </optgroup>
+        )}
+      </select>
+    </label>
+  )
+}
 
 /** Individual style card with iframe cover preview. */
 function StyleCard({ style, index, onClick, onPin }: { style: StyleEntry; index: number; onClick: (name: string) => void; onPin?: (name: string) => void }) {

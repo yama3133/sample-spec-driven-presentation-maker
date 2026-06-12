@@ -40,14 +40,13 @@ Rules:
 2. Choose the style that best fits the brief's purpose, audience, and tone
 3. Call `apply_style(deck_id, style)` to set art direction
 4. If the user specified a style or tone, honor that instead of inferring
-5. Read `specs/art-direction.html` and extract `:root` CSS variables, then update `deck.json`:
-   ```json
-   {
-     "template": "{template}.pptx",
-     "fonts": {"fullwidth": "{fullwidth font}", "halfwidth": "{halfwidth font}"},
-     "defaultTextColor": "{--color-text value}"
-   }
-   ```
+5. Call `list_templates()`. If the user uploaded a template (source "user", i.e.
+   "My Templates") or named one, call `apply_template(deck_id, template)` to set the
+   PPTX layouts, theme colors, and brand fonts. This writes `template` and `fonts`
+   into `deck.json`. Skip only when no suitable template exists — generation then
+   falls back to the builtin blank template.
+6. Read `specs/art-direction.html`, extract the `:root` `--color-text` variable, and
+   set `defaultTextColor` in `deck.json` to that value.
 
 ### Step 6: Compose
 

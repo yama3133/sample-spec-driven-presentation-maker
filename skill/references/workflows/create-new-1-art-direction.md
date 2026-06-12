@@ -46,21 +46,33 @@ Internalize the design tokens and visual language now — Phase 2 will not re-re
 
 ### 1. Select and analyze template
 
-List available templates and ask the user to select one.
+The template is the user's PPTX slide format — it provides the slide layouts, theme
+colors, and brand fonts the generated deck inherits. Users upload their own format on
+the Templates page ("My Templates"); those appear with source "user".
 
-```bash
-uv run python3 scripts/pptx_builder.py list-templates
-```
+List available templates and ask the user to select one. Surface the user's own
+templates first — they are usually the whole point.
 
-Once selected, run `analyze-template` to check available layouts, theme colors, and fonts.
+- CLI: `uv run python3 scripts/pptx_builder.py list-templates`
+- Hosted app / agent: call the `list_templates` tool
 
-```bash
-uv run python3 scripts/pptx_builder.py analyze-template templates/{selected_template}.pptx
-```
+If the user named a template, or uploaded one for this deck, use it — do NOT silently
+fall back to a builtin. Once selected, analyze it to check available layouts, theme
+colors, and fonts.
 
-Update `deck.json` with the template name and fonts from the analyze output.
-When `specs/art-direction.html` exists, read `:root` CSS variables and use `--color-text` as `defaultTextColor`.
-If the style HTML specifies font-family, ask the user which to use — the style's fonts or the template's fonts.
+- CLI: `uv run python3 scripts/pptx_builder.py analyze-template templates/{selected_template}.pptx`
+- Hosted app / agent: call the `analyze_template` tool
+
+Apply the template so it is written into `deck.json`:
+
+- Hosted app / agent: call `apply_template(deck_id, "{selected_template}")`. This sets
+  `deck.json`'s `template` and `fonts` for you. User-uploaded templates resolve at
+  generation time exactly like builtins.
+- CLI: update `deck.json` manually with the template name and fonts from the analyze output.
+
+When `specs/art-direction.html` exists, read `:root` CSS variables and set `--color-text`
+as `defaultTextColor`. If the style HTML specifies font-family, ask the user which to use —
+the style's fonts or the template's fonts.
 ```json
 {
   "template": "{selected_template}.pptx",

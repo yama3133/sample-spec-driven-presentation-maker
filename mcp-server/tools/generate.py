@@ -196,19 +196,24 @@ def _prepare_workspace(
     _assets_mod.ICON_LOCAL_DIR = assets_dir
     _assets_mod._manifest_cache = None
 
-    # Resolve template
-    template_key = ""
+    # Resolve template — search builtin templates first, then the user's
+    # uploaded templates (My Templates), finally fall back to blank-dark.
+    template_bytes = None
     tmpl_name = presentation.get("template", "")
     if tmpl_name:
         normalized = tmpl_name.removesuffix(".pptx")
         for t in storage.list_templates():
             if t.get("name") == normalized:
-                template_key = t.get("s3Key", "")
+                template_bytes = storage.download_file(key=t.get("s3Key", ""))
                 break
-    if not template_key:
-        template_key = deck.get("templateS3Key", "templates/blank-dark.pptx")
+        if template_bytes is None and user_id and storage.get_user_template_metadata(user_id, normalized):
+            template_bytes = storage.download_user_template(user_id, normalized)
+    if template_bytes is None:
+        template_bytes = storage.download_file(
+            key=deck.get("templateS3Key", "templates/blank-dark.pptx")
+        )
     template_path = tmpdir / "template.pptx"
-    template_path.write_bytes(storage.download_file(key=template_key))
+    template_path.write_bytes(template_bytes)
 
     # Fonts
     fonts = presentation.get("fonts") or deck.get("fonts")

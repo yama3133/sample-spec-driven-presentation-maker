@@ -486,6 +486,48 @@ def apply_style(deck_id: str, style: str) -> str:
 
 
 @mcp.tool()
+def apply_template(deck_id: str, template: str) -> str:
+    """Set the deck's PPTX template — slide layouts, theme colors, and brand fonts.
+    Call during the Art Direction phase, alongside apply_style.
+
+    Searches the user's uploaded templates (My Templates) first, then builtin
+    templates. Writes the template name and its fonts into deck.json so the
+    generated PPTX inherits the template's layouts and design system. Honor a
+    template the user explicitly asks for instead of defaulting to a builtin.
+
+    Args:
+        deck_id: Deck ID.
+        template: Template name from list_templates (e.g. "corporate-deck").
+
+    Returns:
+        JSON confirmation with the applied template name, fonts, and layout count.
+    """
+    _check_deck_access(deck_id, action="edit_slide")
+    normalized = template.removesuffix(".pptx")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", normalized):
+        raise ValueError("Invalid template name")
+
+    # analyze_template validates existence (user templates first, then builtin)
+    # and returns the template's fonts / theme_colors / layouts.
+    analysis = template_mod.analyze_template(
+        template_name=normalized, storage=_storage, user_id=_get_user_id(),
+    )
+
+    deck_json = _storage.get_deck_json(deck_id)
+    deck_json["template"] = f"{normalized}.pptx"
+    fonts = analysis.get("fonts") or {}
+    if fonts.get("fullwidth") or fonts.get("halfwidth"):
+        deck_json["fonts"] = fonts
+    _storage.put_deck_json(deck_id, deck_json)
+
+    return json.dumps({
+        "applied": normalized,
+        "fonts": fonts,
+        "layoutCount": len(analysis.get("layouts", [])),
+    }, ensure_ascii=False)
+
+
+@mcp.tool()
 def read_examples(names: list[str]) -> str:
     """Read design examples (components/patterns).
     Without page specifier returns a listing of slide descriptions.
