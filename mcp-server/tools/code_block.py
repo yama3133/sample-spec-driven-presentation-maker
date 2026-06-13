@@ -57,7 +57,9 @@ def code_block_to_include(
             "fontSize": 8, "align": "left",
             "fill": inverse_bg,
             "text": f"{{{{#{label_fg}:{label_text}}}}}",
-            "marginLeft": 50000, "marginTop": 0, "marginRight": 0, "marginBottom": 0,
+            # Margins are in the builder's px basis (multiplied by EMU_PER_PX ~6350),
+            # NOT raw EMU. 8px -> ~4pt inset. Larger values collapse the text width.
+            "marginLeft": 8, "marginTop": 0, "marginRight": 0, "marginBottom": 0,
             "autoWidth": True,
         },
     ]
@@ -70,7 +72,10 @@ def code_block_to_include(
         "fill": bg,
         "text": spans,
         "fontSize": 11, "fontFamily": "Courier New",
-        "marginLeft": 50000, "marginTop": 30000, "marginRight": 50000, "marginBottom": 30000,
+        # px basis (× EMU_PER_PX ~6350): 8px≈4pt, 5px≈2.5pt. The previous values
+        # (50000/30000) were applied as px, producing ~347in insets that collapsed
+        # the text width and made the code wrap one character per line (vertical).
+        "marginLeft": 8, "marginTop": 5, "marginRight": 8, "marginBottom": 5,
     })
 
     # Save to S3 includes/

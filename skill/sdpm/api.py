@@ -773,7 +773,8 @@ def code_block(
                 "align": "left",
                 "fill": inverse_bg,
                 "text": f"{{{{#{label_fg}:{label_text}}}}}",
-                "marginLeft": 50000,
+                # px basis (× EMU_PER_PX ~6350), not raw EMU. 8px ≈ 4pt inset.
+                "marginLeft": 8,
                 "marginTop": 0,
                 "marginRight": 0,
                 "marginBottom": 0,
